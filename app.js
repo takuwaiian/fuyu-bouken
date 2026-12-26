@@ -1,8 +1,8 @@
 /* ふゆの だいぼうけん（すすみかた・画面）。きろくは この端末の中だけ */
 (function () {
   'use strict';
-  var VER = '0.2', KEY = 'fuyu_bouken_v1', M = window.Mondai, app = document.getElementById('app'), $ = function (q) { return app.querySelector(q); };
-  var S = { coin: 0, day: {}, miss: {}, kmiss: {}, emiss: {}, own: {}, eq: {}, log: {}, tk: 0, open: 1, snd: true, bgm: true };
+  var VER = '0.3', KEY = 'fuyu_bouken_v1', M = window.Mondai, app = document.getElementById('app'), $ = function (q) { return app.querySelector(q); };
+  var S = { coin: 0, day: {}, miss: {}, kmiss: {}, emiss: {}, own: {}, eq: {}, log: {}, tk: 0, seal: {}, moji: false, up: {}, open: 1, snd: true, bgm: true };
   try { var o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o) for (var k in o) S[k] = o[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
   function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
@@ -32,15 +32,29 @@
   function show(html) { alive++; atHome = false; app.innerHTML = html; app.scrollTop = 0; }
   function pets() { Stage.st.pets = S.eq.pet ? [S.eq.pet] : []; Stage.st.hero.eq = S.eq; }
   function talk(msg, btn, fn) { show('<div class="msg">' + msg + '</div><div class="row"><button class="big">' + btn + '</button></div>'); $('.big').onclick = function () { Oto.pon(4); fn(); }; }
+  function talk2(msg, btn, fn, b2, f2) { talk(msg, btn, fn); var b = document.createElement('button'); b.className = 'big sub'; b.textContent = b2; b.onclick = function () { Oto.pon(4); f2(); }; $('.row').appendChild(b); }
+  /* ゆびを よこに すべらせても、まえの ページに もどらないように する */
+  function deny(e) {
+    var t = e.target, p = e.touches && e.touches[0]; if (!p || e.touches.length > 1 || !t.closest || t.closest('button')) return;
+    if (t.closest('.kj') || ((p.clientX < 26 || p.clientX > innerWidth - 26) && !t.closest('.scr'))) if (e.cancelable) e.preventDefault();
+  }
+  ['touchstart', 'touchmove'].forEach(function (k) { document.addEventListener(k, deny, { passive: false, capture: true }); });
+  var held = false; function hold() { if (held) return; try { history.pushState({ fuyu: 1 }, ''); held = true; } catch (e) {} }
+  addEventListener('popstate', function () { held = false; if (!atHome) { hold(); toast('ちずに もどるときは、上の いえの ボタンを おしてね'); } });
+  document.addEventListener('click', function () { hold(); unlock(); }, true);
   function toast(t) { var e = document.createElement('div'); e.className = 'toast'; e.textContent = t; var o = document.querySelectorAll('.toast').length; e.style.top = 70 + o * 64 + 'px'; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 3600); }
   /* がんばりカレンダーの ○を ぬる。勉・運が そろったら コイン10、ステージクリアで ガチャけん */
   function gday() { return S.gan.days[today()] || { b: [], u: [] }; }
   function mark(k, id) {
-    var t = gday(), was = t.b.length && t.u.length; S.gan.days[today()] = t; if (t[k].indexOf(id) >= 0) return; t[k].push(id); save();
-    if (t[k].length === 1) toast('🗓️ カレンダーの「' + (k === 'b' ? '勉' : '運') + '」に ○が ついた！');
+    var t = gday(), was = t.b.length && t.u.length; S.gan.days[today()] = t; if (t[k].indexOf(id) >= 0) return ''; t[k].push(id); save(); var nw = news(id);
+    if (nw) toast(nw);
+    else if (t[k].length === 1) toast('🗓️ カレンダーの「' + (k === 'b' ? '勉' : '運') + '」に ○が ついた！');
     if (!was && t.b.length && t.u.length) { toast('🎉 きょうの ○が そろった！ コイン 10まい'); coin(10); }
-    stamps();
+    stamps(); return nw;
   }
+  function cnt() { return Seal.counts(S.gan.days); }
+  function news(id) { var a = Seal.BY[Seal.base(id)], v = a ? cnt()[a[0]] : 0; return v === 1 ? '🌟 あたらしい シール「' + a[1] + '」を もらった！' : v === 3 ? '✨ シール「' + a[1] + '」が キラキラに そだった！' : v === 7 ? '🌈 シール「' + a[1] + '」が にじ色に そだった！' : ''; }
+  function nokori() { return Seal.left(Gan.cells(S.gan.days, S.gan.base), S.seal); }
   function stamps() { var cs = Gan.cells(S.gan.days, S.gan.base); for (var s = 0; s < 6; s++) if (S.gan.got.indexOf(s) < 0 && Gan.cleared(cs, s)) { S.gan.got.push(s); if (rest().length > S.tk) { S.tk++; toast(Gan.ST[s][1] + ' ' + Gan.ST[s][0] + 'の ステージ クリア！ ガチャけん 1まい'); } else { coin(60); toast(Gan.ST[s][1] + ' ' + Gan.ST[s][0] + 'の ステージ クリア！ コイン 60まい'); } save(); } }
   function icons() { app.querySelectorAll('canvas[data-ic]').forEach(function (c) { var a = c.dataset.ic.split(','); c.width = c.height = 128; Chara.icon(c, a[0], a[1], {}); }); }
   function pic(slot, id) { return '<canvas data-ic="' + slot + ',' + id + '"></canvas>'; }
@@ -95,64 +109,158 @@
   }
 
   /* ---------- 🌙 ゆうがた：えいごバトル → うんどう ---------- */
-  var SY = window.speechSynthesis, duckT = 0;
+  var SY = window.speechSynthesis, duckT = 0, sayT = 0, watchT = 0, utt = null, freed = false;
   function voice() { try { var v = SY.getVoices(); if (!v.length) return null; return v.filter(function (x) { return /^en[-_]US/i.test(x.lang) && /Samantha|Ava|Allison/i.test(x.name); })[0] || v.filter(function (x) { return /^en[-_]US/i.test(x.lang); })[0] || v.filter(function (x) { return /^en/i.test(x.lang); })[0] || false; } catch (e) { return false; } }
   if (SY) try { SY.getVoices(); } catch (e) {}
   function canSay() { return S.snd && !!SY && !!window.SpeechSynthesisUtterance && voice() !== false; }
-  function hush() { clearTimeout(duckT); Oto.duck(false); try { if (SY) SY.cancel(); } catch (e) {} }
-  function say(w) { if (!canSay()) return; try { hush(); var u = new SpeechSynthesisUtterance(w), v = voice(); u.lang = 'en-US'; if (v) u.voice = v; u.rate = 0.8; Oto.duck(true); u.onend = u.onerror = function () { Oto.duck(false); }; duckT = setTimeout(function () { Oto.duck(false); }, 3500); SY.speak(u); } catch (e) { Oto.duck(false); } }
+  function hush() { clearTimeout(duckT); clearTimeout(sayT); clearTimeout(watchT); Oto.duck(false); try { if (SY && (SY.speaking || SY.pending)) SY.cancel(); } catch (e) {} }
+  // iPhone・iPad は さいしょの タップの中で 1ど 声を つかわないと、あとで 鳴らない
+  function unlock() { if (freed || !SY || !window.SpeechSynthesisUtterance) return; freed = true; try { utt = new SpeechSynthesisUtterance(' '); utt.volume = 0; utt.lang = 'en-US'; SY.speak(utt); } catch (e) {} }
+  // けした すぐ あとの 声は iPhone で きえるので 少し まつ。はじまらなければ 声を かえて もう1ど、それでも だめなら ng()
+  function say(w, ng, again) {
+    if (!canSay()) { if (ng) ng(); return; } var busy = SY.speaking || SY.pending; hush();
+    function go() { try {
+      var u = utt = new SpeechSynthesisUtterance(w), v = again ? null : voice(), began = false; u.lang = 'en-US'; if (v) u.voice = v; u.rate = 0.8; u.volume = 1; Oto.duck(true);
+      u.onstart = function () { began = true; }; u.onend = u.onerror = function () { if (utt === u) Oto.duck(false); }; duckT = setTimeout(function () { Oto.duck(false); }, 3500);
+      SY.speak(u); if (SY.paused) SY.resume();
+      watchT = setTimeout(function () { if (began) return; if (!again) say(w, ng, true); else { hush(); if (ng) ng(); } }, 1500);
+    } catch (e) { Oto.duck(false); if (ng) ng(); } }
+    if (busy) sayT = setTimeout(go, 130); else go();
+  }
   function epic(v) { if (typeof v === 'number') { var h = ''; for (var i = 0; i < v; i++) h += '<i></i>'; return '<span class="kz">' + h + '</span>'; } return v[0] === '#' ? '<span class="iro" style="background:' + v + '"></span>' : v; }
   function eq2q(q) {
-    var w = q.w, t = q.t, kana = w && '「' + w[0] + '」' + w[1], ear = '<button class="ear">🔊 もう1回 きく</button>', silent = !canSay();
+    var w = q.w, t = q.t, kana = w && '「' + w[0] + '」' + w[1];
     if (t === 'abc') return { key: q.key, html: '<b class="en">' + q.big + '</b><small>小文字は どれ？</small>', cs: q.cs.map(function (c) { return { h: '<span class="en">' + c + '</span>', ok: c === q.ans }; }), hint1: 'アルファベットの うたで じゅんばんを おもいだして みよう。', hint2: '大文字の「' + q.big + '」と にている 形を さがそう。', fin: '<span class="en">' + q.big + '　' + q.ans + '</span>', after: '大文字と 小文字が そろった！ 声に 出して 言ってみよう', talk: function () { say(q.ans); } };
     var o = { key: q.key, pics: t === 'kiku', cs: q.cs.map(function (c) { return { h: t === 'kiku' ? epic(c[3]) : '<span class="en">' + c[0] + '</span>', ok: c[0] === w[0] }; }), fin: '<span class="en">' + w[0] + '</span><small>' + w[1] + '（' + w[2] + '）</small>', after: 'まねして 言ってみよう！', talk: function () { say(w[0]); } };
-    if (t === 'kiku') { o.html = silent ? '<span class="en">' + w[0] + '</span><small>' + w[1] + '</small>' : 'どれかな？ ' + ear; o.hint1 = '' + kana + 'って 言っているよ。'; o.hint2 = 'いみは「' + w[2] + '」だよ。'; o.pre = silent ? 'あう 絵を えらぼう' : ''; o.open = function () { var e = $('.ear'); if (e) { e.onclick = function () { say(w[0]); }; say(w[0]); } }; }
+    if (t === 'kiku') {
+      o.html = '<div class="mj"><span class="en">' + w[0] + '</span><small>' + w[1] + '</small></div><div class="kk"><button class="ear">🔊 おとを きく</button><button class="moji"></button></div>'; o.hint1 = kana + 'って 言っているよ。'; o.hint2 = 'いみは「' + w[2] + '」だよ。'; o.pre = 'あう 絵を えらぼう';
+      o.open = function () {
+        var e = $('.ear'), j = $('.moji'), quiet = !canSay(); if (!e) return; function mj(on) { if (!$('.mj')) return; $('.mj').classList.toggle('off', !on); j.textContent = on ? '🙈 もじを かくす' : '👀 もじを 見る'; }
+        function hear() { say(w[0], function () { if ($('.mj') && $('.ear') === e) { mj(true); $('.h').textContent = '声が 出ないみたい。もじを 見て えらぼう！'; } }); }
+        e.style.display = quiet ? 'none' : ''; mj(S.moji || quiet || !$('.mj').classList.contains('off') && e.dataset.o); e.dataset.o = 1;
+        e.onclick = hear; j.onclick = function () { S.moji = $('.mj').classList.contains('off'); save(); mj(S.moji); }; if (!quiet) hear();
+      };
+    }
     else { o.html = '<span class="ep">' + epic(w[3]) + '</span><small>えいごで どれ？</small>'; o.hint1 = w[2] + 'は「' + w[1] + '」。さいしょの 文字は ' + w[0][0] + ' だよ。'; o.hint2 = 'こたえは ' + w[0] + '。よく 見て えらぼう。'; }
     return o;
   }
   function start2(n) { var k = 'y' + n; head(n + '日目 🌙 ' + DAYS[n].name); Stage.off(false); Stage.clear(); Stage.foe(null); Stage.bg(n, true); pets(); run(k); Oto.bgm('tatakai');
-    if (dd(k).step === 0) talk('夕ぐれの ' + DAYS[n].name + '。まものたちが えいごで しゃべっている！\nきょうの ことばは「' + EIGO[n].name + '」。音を よく きこう！', 'すすむ！', function () { eigo(n); }); else if (dd(k).step === 1) undouIntro(n); else clear2(n); }
+    if (dd(k).step === 0) talk('夕ぐれの ' + DAYS[n].name + '。まものたちが えいごで しゃべっている！\nきょうの ことばは「' + EIGO[n].name + '」。音を きいて、または もじを 見て こたえよう！', 'すすむ！', function () { eigo(n); }); else if (dd(k).step === 1) undouIntro(n); else clear2(n); }
   function eigo(n) { fight({ foes: DAYS[n].yoru, qs: eigoSet(n, S.emiss).map(eq2q), coin: 5, miss: S.emiss, cry: 'えいごの わざで こうげきだ！', end: function (t) { stepDone('y' + n, 1); Stage.foe(null); Stage.cheer(); Oto.win(); talk('えいごバトル クリア！ コインを ' + t * 5 + 'まい 手に入れた。\nさいごは うんどうで 力を つけよう！', 'うんどうを えらぶ', function () { undouIntro(n); }); } }); }
   function undouIntro(n) { undouList('どの うんどうを する？ 1つ えらんでね。', function () { stepDone('y' + n, 2); clear2(n); }, n); }
   function clear2(n) { var k = 'y' + n, d = dd(k), m = ''; pause(); hush(); Stage.off(false); Stage.clear(); Stage.bg(n, true); Stage.foe({ kind: 'takara', name: '', hp: 0, size: 1.1, friend: true }); pets();
     if (!d.done) { d.done = today(); d.step = 2; if (rest().length) { S.tk++; coin(20); m = 'ガチャけん 1まいと コイン 20まい！'; } else { coin(60); m = 'コイン 60まい！'; } save(); }
-    later2(); Oto.win(); talk('ゆうがたの ぼうけん クリア！\nたからばこから ' + (m || 'たからものが 出た！'), rest().length && S.tk ? 'ガチャを ひく！' : 'ちずに もどる', rest().length && S.tk ? gacha : home); }
+    later2(); Oto.win(); talk2('ゆうがたの ぼうけん クリア！\nたからばこから ' + (m || 'たからものが 出た！'), '🌟 シールを はりに いく！', function () { gan(); }, rest().length && S.tk ? '🎁 ガチャを ひく！' : 'ちずに もどる', rest().length && S.tk ? gacha : home); }
   function later2() { Stage.cheer(); setTimeout(function () { Stage.open(); }, 500); }
 
   /* ---------- うんどう ---------- */
   var U_COIN = 15, U_MAX = 3;
   function uCount() { var l = lg(); return UNDOU.filter(function (u) { return l[u.id]; }).length; }
-  function uCards() { var l = lg(); return UNDOU.map(function (u) { return '<button data-u="' + u.id + '" class="' + (l[u.id] ? 'on' : '') + '"><i>' + u.ic + '</i>' + u.name + '<br><small>' + (l[u.id] ? '💮 きょう できた' : uCount() < U_MAX ? '🪙 ' + U_COIN : 'コインは また あした') + '</small></button>'; }).join(''); }
+  // いまの ステージと、まだ クリアしていない ステージの 小さい ほうの レベル（紙の「ぜんぶ クリアで つぎの レベル」と おなじ）
+  function uLv() { var g = ganNow(), s = Math.floor(g.i / 7); for (var i = 0; i < s; i++) if (!Gan.cleared(g.cs, i)) { s = i; break; } return Gan.ST[s][4]; }
+  function upOf(u) { if (S.up.d !== today()) S.up = { d: today(), id: {} }; return S.up.id[u.id] || (S.up.id[u.id] = { n: 0, lv: uLv() }); }
+  function uCard(u) {
+    var l = lg(), p = S.up.d === today() && S.up.id[u.id], n = p ? p.n : 0, lv = n ? p.lv : uLv(), v = cnt()[u.id] || 0;
+    return '<button data-u="' + u.id + '" class="' + (l[u.id] ? 'on' : '') + '">' + (v ? '' : '<em class="nw">NEWシール</em>') + '<i>' + u.ic + '</i>' + u.name + '<br><b class="ry">' + uText(u, lv) + '</b><br><small>' + (l[u.id] ? '💮 きょう できた' : n ? '▶ ' + n + '／' + u.sets[lv - 1].length + ' セット できた' : v === 2 || v === 6 ? '✨ あと1回で シールが そだつ' : uCount() < U_MAX ? '🪙 ' + U_COIN : 'コインは また あした') + '</small></button>';
+  }
+  function uCards() { return UNDOU.filter(function (u) { return !u.omake; }).map(uCard).join('') + '<h3 class="wide">おまけの うんどう　<small>これでも「運」の ○が つくよ</small></h3>' + UNDOU.filter(function (u) { return u.omake; }).map(uCard).join(''); }
   function uBind(fin, n) { app.querySelectorAll('[data-u]').forEach(function (b) { b.onclick = function () { Oto.pon(4); undou(UNDOU.filter(function (u) { return u.id === b.dataset.u; })[0], fin, n); }; }); }
-  function undouList(msg, fin, n) { Stage.off(false); Stage.clear(); Stage.foe(null); show('<div class="msg low">' + msg + '</div><div class="shop">' + uCards() + '<button id="ato"><i>🏠</i>あとで やる<br><small>ここから つづけられるよ</small></button></div>'); uBind(fin, n); $('#ato').onclick = function () { home(); }; }
+  function undouList(msg, fin, n) { Stage.off(false); Stage.clear(); Stage.foe(null); show('<div class="msg low">' + msg + '\n<small>回数は カレンダーと おなじ（いまは Lv.' + uLv() + '）。何回かに わけても いいよ！</small></div><div class="scr"><div class="shop">' + uCards() + '<button id="ato"><i>🏠</i>あとで やる<br><small>ここから つづけられるよ</small></button></div></div>'); uBind(fin, n); $('#ato').onclick = function () { home(); }; }
   function undou(u, fin, n) {
     Stage.off(false); Stage.clear(); Stage.foe(null); Stage.bg(n || 0, !!n); Stage.st.pets = []; Stage.sport(u.id); Oto.bgm('tatakai'); head(u.ic + ' ' + u.name);
-    var last = u.n ? 'できた！' : '行ってきた！';
-    show('<div class="msg"><div class="q num">' + u.goal + '</div><div class="h">⚠️ ' + u.safe + '</div></div><div class="row">' + (u.n ? '<button class="big" id="go">スタート</button>' : '') + '<button class="big ' + (u.n ? 'sub' : '') + '" id="ok">' + last + '</button><button class="big sub" id="bk">もどる</button></div>');
-    var q = $('.q'); q.classList.add('goal');
-    $('#bk').onclick = function () { Stage.clear(); pets(); if (n) undouIntro(n); else tetudai(); };
-    $('#ok').onclick = function () { var l = lg(), c = !l[u.id] && uCount() < U_MAX; Stage.clear(); pets(); if (!l[u.id]) l[u.id] = 1; save(); if (c) coin(U_COIN); mark('u', u.id); Oto.win(); Stage.cheer(); talk('よく がんばったね！ ' + u.name + ' できた！' + (c ? '\nコイン ' + U_COIN + 'まい 手に入れた！' : '\nからだが つよくなった！'), 'つぎへ', fin || tetudai); };
-    if (!u.n) return;
-    $('#go').onclick = function () { alive++; var set = 1, all = u.set || 1; this.textContent = 'さいしょから'; q.classList.remove('goal'); ready(3);
-      function ready(i) { if (i === 0) { q.textContent = 'スタート！'; Oto.count(true); return later(function () { beat(1); }, 700); } q.innerHTML = (all > 1 ? '<small>' + set + '回目　</small>' : '') + i; Oto.count(); later(function () { ready(i - 1); }, 900); }
-      function beat(i) { q.innerHTML = i + '<small>／' + u.n + u.tan + (all > 1 ? '　' + set + '回目' : '　じぶんの ペースで いいよ') + '</small>'; Oto.tick(i % 5 === 0); later(function () { if (i < u.n) beat(i + 1); else if (set < all) { set++; q.innerHTML = 'ひとやすみ…'; Oto.seikai(); later(function () { ready(3); }, 3500); } else { q.textContent = 'やったね！'; Oto.seikai(); Stage.cheer(); $('#ok').classList.remove('sub'); } }, u.beat); }
-    };
+    var done = !!lg()[u.id], p = done ? { n: 0, lv: uLv() } : upOf(u); if (!p.n) p.lv = uLv();
+    var sets = u.txt ? [] : u.sets[p.lv - 1], all = sets.length, same = sets.every(function (x) { return x === sets[0]; }), in1 = 0, lock = false;
+    function back() { Stage.clear(); pets(); if (n) undouIntro(n); else if (fin) undouList('どの うんどうを する？ 1つ えらんでね。', fin, n); else tetudai(); }
+    function award() {
+      var l = lg(), c = !l[u.id] && uCount() < U_MAX, first = !l[u.id]; Stage.clear(); pets(); l[u.id] = 1; if (S.up.id) delete S.up.id[u.id]; save(); if (c) coin(U_COIN); var nw = mark('u', u.id); Oto.win(); Stage.cheer();
+      var m = 'よく がんばったね！ ' + u.name + '　' + uText(u, p.lv) + ' できた！' + (c ? '\nコイン ' + U_COIN + 'まい 手に入れた！' : '\nからだが つよくなった！') + (nw ? '\n' + nw : '');
+      if (n) talk(m, 'つぎへ', fin); else if (first && nokori()) talk2(m, '🌟 シールを はりに いく！', function () { gan(); }, 'つぎへ', tetudai); else talk(m, 'つぎへ', tetudai);
+    }
+    function twice(b, fn) { b.onclick = function () { if (!b.dataset.a) { b.dataset.a = 1; b.textContent = 'ほんとうに できたら もう1回 おしてね'; return Oto.pon(3); } fn(); }; }
+    function chips() { return u.txt ? '' : '<div class="sets">' + sets.map(function (x, i) { return '<b class="' + (i < p.n ? 'ok' : i === p.n ? 'me' : '') + '">' + (i < p.n ? '💮' : x) + '</b>'; }).join('') + '</div>'; }
+    function step() { p.n++; in1 = 0; save(); Oto.seikai(); Stage.cheer(); page(); }
+    function page() {
+      var last = !u.txt && p.n >= all, rest = p.n && !last, go = u.beat && !last;
+      show('<div class="msg"><div class="q num goal">' + (last ? 'ぜんぶ できた！' : rest ? (p.n + 1) + 'セットめ：' + sets[p.n] + u.tan : u.txt ? uText(u, p.lv) : same ? sets[0] + u.tan + ' × ' + all + 'セット' : sets.join('・') + u.tan) + '</div>' + chips() + '<div class="h">' + (last ? 'すごい！ カレンダーに ○を つけよう' : rest ? 'ひとやすみしたら つづけよう。また あとででも いいよ' : '⚠️ ' + u.safe) + '</div></div><div class="row">' + (go ? '<button class="big" id="go">' + (all > 1 ? (p.n + 1) + 'セットめ ' : '') + 'スタート</button><button class="big sub" id="self">じぶんで かぞえて できた</button>' : '') + (u.tap && !last ? '<button class="big" id="tap">1' + u.tan + ' できた！</button>' : '') + (u.txt ? '<button class="big" id="ok">できた！</button>' : '') + (last ? '<button class="big" id="ok">💮 できた！</button>' : '') + '<button class="big sub" id="bk">もどる</button></div>');
+      $('#bk').onclick = back; if ($('#ok')) { if (u.txt) twice($('#ok'), award); else $('#ok').onclick = award; }
+      if ($('#self')) twice($('#self'), step);
+      if ($('#tap')) $('#tap').onclick = function () {   // れんだ しても すすまないように 4びょう まつ
+        if (lock) return; in1++; if (in1 >= sets[p.n]) { step(); if (p.n >= all) return; } else { Oto.pon(5); $('.sets .me').textContent = 'あと ' + (sets[p.n] - in1); }
+        var b = $('#tap'); lock = true; b.classList.add('sub'); b.textContent = 'その ちょうし！'; later(function () { lock = false; b.classList.remove('sub'); b.textContent = '1' + u.tan + ' できた！'; }, 4000);
+      };
+      if ($('#go')) $('#go').onclick = function () {
+        alive++; atHome = false; var q = $('.q'), num = sets[p.n]; this.textContent = 'さいしょから'; q.classList.remove('goal'); ready(3);
+        function ready(i) { if (i === 0) { q.textContent = 'スタート！'; Oto.count(true); return later(function () { beat(1); }, 700); } q.textContent = i; Oto.count(); later(function () { ready(i - 1); }, 900); }
+        function beat(i) { q.innerHTML = i + '<small>／' + num + u.tan + '　じぶんの ペースで いいよ</small>'; Oto.tick(i % 5 === 0); later(function () { if (i < num) beat(i + 1); else step(); }, u.beat); }
+      };
+    }
+    page();
   }
 
   /* ---------- がんばりカレンダー ---------- */
   function maru(c, x) { return '<s class="b' + (c && c.b ? ' on' : '') + '">勉</s><s class="u' + (c && c.u ? ' on' : '') + '">運</s>' + (x ? '<s class="x' + (c && c.x ? ' on' : '') + '">＋1</s>' : ''); }
   function ganNow() { var cs = Gan.cells(S.gan.days, S.gan.base), l = cs[cs.length - 1], t = l && l.d === today(), i = Math.min(Gan.ALL - 1, t ? cs.length - 1 : cs.length); return { cs: cs, i: i, c: t ? l : null, fin: cs.length >= Gan.ALL && !t }; }
-  function ganBar() { var g = ganNow(), s = Gan.ST[Math.floor(g.i / 7)]; return '<button id="gan" style="--c:' + s[2] + ';--l:' + s[3] + '"><b>🗓️ がんばりカレンダー</b><span>' + s[1] + ' ' + (g.i + 1) + '日目</span>' + (g.fin ? '<span>40日 クリア！</span>' : '<span class="mr">' + maru(g.c, Gan.boss(g.i)) + '</span>') + '</button>'; }
+  function ganBar() { var g = ganNow(), s = Gan.ST[Math.floor(g.i / 7)]; return '<button id="gan" style="--c:' + s[2] + ';--l:' + s[3] + '"><b>🗓️ がんばりカレンダー</b><span>' + s[1] + ' ' + (g.i + 1) + '日目</span>' + (g.fin ? '<span>40日 クリア！</span>' : '<span class="mr">' + maru(g.c, Gan.boss(g.i)) + '</span>') + (nokori() ? '<em>シール あと ' + nokori() + 'まい はれる！</em>' : '') + '</button>'; }
   function gan(m, view) {
     pause(); hush(); Stage.off(true); head('カレンダー'); Oto.bgm('chizu'); stamps();
-    var g = ganNow(), now = Math.floor(g.i / 7), v = view === undefined ? now : view, st = Gan.ST[v], lv = Gan.ST[now][4], t = gday(), h = '', i, half = g.cs.filter(function (c) { return !c.ok && c.d !== today(); }).length;
-    for (i = v * 7; i < v * 7 + Gan.size(v); i++) { var c = g.cs[i], b = Gan.boss(i), me = i === g.i && !g.fin; h += '<div class="gd' + (c && c.ok ? ' ok' : '') + (me ? ' me' : '') + '"><b>' + (i + 1) + '</b><small>' + (i === Gan.ALL - 1 ? 'ゴール！' : b ? 'ボスの日' : me ? 'きょう' : c ? c.kami ? '紙で できた' : +c.d.slice(5, 7) + '/' + +c.d.slice(8) : '') + '</small><p>' + maru(c, b) + '</p></div>'; }
-    show('<div class="msg low">' + (typeof m === 'string' ? m : t.b.length && t.u.length ? 'きょうの ○が そろった！ すごい！' : t.b.length ? '「勉」が できた！ あとは うんどうを 1つで、きょうの ○が そろうよ。' : t.u.length ? '「運」が できた！ あとは べんきょうを 1つで、きょうの ○が そろうよ。' : 'べんきょう 1つと うんどう 1つで ○が そろうよ。休んだ日が あっても、つづきから すすめる！') + (half ? '<br><small>△の日が ' + half + 'こ。おなじ日に 2つめを やると、△も ○に かわるよ。</small>' : '') + '</div><div class="scr"><div class="gst">' + Gan.ST.map(function (s, i) { return '<button data-v="' + i + '" style="--c:' + s[2] + '" class="' + (i === v ? 'on' : '') + '">' + s[1] + ' ' + s[0] + (Gan.cleared(g.cs, i) ? ' 👑' : '') + '</button>'; }).join('') + '</div><div class="gds" style="--c:' + st[2] + ';--l:' + st[3] + '">' + h + '</div><div class="row menu"><button class="big" id="gq">⚔️ ぼうけんで「勉」</button><button class="big" id="gu">🏃 うんどうで「運」</button></div><h3>📚 紙の べんきょうでも「勉」が つくよ　<small>Lv.' + lv + '　🪙 5（1日 3つまで）</small></h3><div class="shop three">' + Gan.BEN.map(function (b) { var on = t.b.indexOf(b[0]) >= 0; return '<button data-b="' + b[0] + '" class="' + (on ? 'on' : '') + '"><i>' + b[2] + '</i>' + b[1] + '<br><small>' + (on ? '💮 きょう できた' : b[3][lv - 1]) + '</small></button>'; }).join('') + '</div></div>');
+    var g = ganNow(), now = Math.floor(g.i / 7), v = view === undefined ? now : view, lv = uLv(), t = gday(), sel = '', arm = '', half = g.cs.filter(function (c) { return !c.ok && c.d !== today(); }).length;
+    if (view === undefined && nokori()) for (var s = 0; s <= now; s++) if (inSt(s).some(function (i) { return Seal.slots(g.cs[i], i).some(function (q) { return q.on && !S.seal[q.k]; }); })) { v = s; break; }
+    var st = Gan.ST[v], n = cnt();
+    function inSt(s) { var a = []; for (var i = s * 7; i < s * 7 + Gan.size(s); i++) a.push(i); return a; }
+    var LB = { b: '勉', u: '運', x: '＋1' };
+    function cell(i) {
+      var c = g.cs[i], b = Gan.boss(i), me = i === g.i && !g.fin;
+      return '<div class="gd' + (c && c.ok ? ' ok' : '') + (me ? ' me' : '') + (Seal.full(c, i, S.seal) ? ' full' : '') + '"><b>' + (i + 1) + '</b><small>' + (i === Gan.ALL - 1 ? 'ゴール！' : b ? 'ボスの日' : me ? 'きょう' : c ? c.kami ? '紙で できた' : +c.d.slice(5, 7) + '/' + +c.d.slice(8) : '') + '</small><p>' + Seal.slots(c, i).map(function (q) {
+        var id = q.on && S.seal[q.k], a = id && Seal.BY[id]; if (a) return '<span class="wk has" data-k="' + q.k + '"><img alt="' + a[1] + '" draggable="false" src="' + Seal.img(id, Seal.level(id, n)) + '"></span>';
+        return q.on ? '<span class="wk on ' + q.t + '" data-k="' + q.k + '">' + LB[q.t] + '</span>' : '<span class="wk ' + q.t + (me ? ' q' : '') + '"' + (me ? ' data-go="' + q.t + '"' : '') + '>' + (me ? '？' : LB[q.t]) + '</span>'; }).join('') + '</p></div>';
+    }
+    function grid() { $('.gds').innerHTML = inSt(v).map(cell).join(''); Seal.scene($('.sc'), v, inSt(v).map(function (i) { return Seal.full(g.cs[i], i, S.seal); })); $('.dai b').innerHTML = nokori() ? 'シールを ゆびで うえに はこんで はろう！　<em>あと ' + nokori() + 'まい</em>' : 'きょうの シールは ぜんぶ はった！ うんどうか べんきょうを すると また はれるよ'; $('.dai').classList.toggle('no', !nokori()); app.querySelectorAll('.wk').forEach(function (w) { w.onclick = function () { tapW(w); }; }); }
+    function say1(x) { $('.msg').textContent = x; }
+    function put(k, id) {
+      var i = inSt(v).filter(function (i) { return Seal.slots(g.cs[i], i).some(function (q) { return q.k === k; }); })[0], was = Seal.full(g.cs[i], i, S.seal), old = nokori(); S.seal[k] = id; save(); Oto.hanko(); arm = ''; grid();
+      var w = app.querySelector('.wk[data-k="' + k + '"]'); if (w) { w.classList.add('pop'); kira(w); }
+      if (!was && Seal.full(g.cs[i], i, S.seal)) {
+        if (inSt(v).every(function (i) { return Seal.full(g.cs[i], i, S.seal); })) { Oto.win(); say1('🎉 ' + st[1] + ' ' + st[0] + 'の えが かんせい！ すごい！！'); kira($('.sc')); } else { Oto.paka(); say1('🖼️ ' + (i + 1) + '日目の シールが そろって、かくれた えが 1まい めくれた！'); }
+      } else say1(old && !nokori() ? 'ぜんぶ はれた！ つぎは なんの シールを はろうかな？' : 'ペタッ！ 「' + Seal.BY[id][1] + '」を はったよ！');
+      if (old && !nokori()) { sel = ''; pick(); }
+    }
+    function kira(w) { var r = w.getBoundingClientRect(); for (var i = 0; i < 12; i++) { var e = document.createElement('i'); e.className = 'kira'; e.textContent = i % 2 ? '✨' : '⭐'; e.style.left = r.left + r.width / 2 + 'px'; e.style.top = r.top + r.height / 2 + 'px'; e.style.setProperty('--x', Math.cos(i * Math.PI / 6) * (50 + r.width / 3) + 'px'); e.style.setProperty('--y', Math.sin(i * Math.PI / 6) * 65 + 'px'); document.body.appendChild(e); setTimeout(function (x) { x.remove(); }, 900, e); } }
+    function pick() { app.querySelectorAll('.st').forEach(function (b) { b.classList.toggle('on', b.dataset.s === sel); }); $('.gds').classList.toggle('sel', !!sel); }
+    function tapW(w) {
+      var k = w.dataset.k;
+      if (w.dataset.go) { Oto.pon(4); if (w.dataset.go === 'u') return $('#gu').onclick(); if (w.dataset.go === 'b') return $('#gq').onclick(); return say1('＋1は ボスの日の おまけ。べんきょうか うんどうを もう1つ やると はれるよ！'); }
+      if (!k) return; if (!sel) { Oto.pon(3); return say1(S.seal[k] ? 'はりかえるときは、下の シールを えらんでから おしてね。' : '下の シールを 1つ えらんでから、もう1回 おしてね。'); }
+      if (S.seal[k] === sel) return Oto.pon(1); if (S.seal[k] && arm !== k) { arm = k; Oto.pon(3); return say1('もう1回 おすと、「' + Seal.BY[sel][1] + '」に はりかえるよ。'); } put(k, sel);
+    }
+    // もっている シール（きょう もらったものが 先）
+    var tw = t.b.concat(t.u).map(Seal.base), mine = Seal.ALL.filter(function (a) { return Seal.has(a[0], n, S.gan.got); }).sort(function (a, b) { return (tw.indexOf(b[0]) >= 0) - (tw.indexOf(a[0]) >= 0) || 'umbs'.indexOf(a[2]) - 'umbs'.indexOf(b[2]); });
+    show('<div class="msg low">' + (typeof m === 'string' ? m : nokori() ? 'シールが はれるよ！ すきな シールを ○に はろう。' : t.b.length && t.u.length ? 'きょうの ○が そろった！ すごい！' : t.b.length ? '「勉」が できた！ うんどうを 1つ すると、もう1まい はれるよ。' : t.u.length ? '「運」が できた！ べんきょうを 1つ すると、もう1まい はれるよ。' : 'べんきょうか うんどうを 1つ すると、「？」に シールが はれるよ！') + '</div><div class="scr"><div class="gst">' + Gan.ST.map(function (s, i) { return '<button data-v="' + i + '" style="--c:' + s[2] + '" class="' + (i === v ? 'on' : '') + '">' + s[1] + ' ' + s[0] + (Gan.cleared(g.cs, i) ? ' 👑' : '') + '</button>'; }).join('') + '</div><canvas class="sc"></canvas><div class="gds" style="--c:' + st[2] + ';--l:' + st[3] + '"></div><div class="row menu"><button class="big" id="gu">🏃 うんどうで「運」</button><button class="big" id="gq">⚔️ ぼうけんで「勉」</button><button class="big sub" id="zk">📖 シールずかん ' + mine.length + '／' + Seal.ALL.length + '</button></div>' + (half ? '<p class="nt">△の日が ' + half + 'こ。おなじ日に 2つめを やると、△も ○に かわるよ。</p>' : '') + '<h3>📚 紙の べんきょうでも「勉」が つくよ　<small>Lv.' + lv + '　🪙 5（1日 3つまで）</small></h3><div class="shop three">' + Gan.BEN.map(function (b) { var on = t.b.indexOf(b[0]) >= 0; return '<button data-b="' + b[0] + '" class="' + (on ? 'on' : '') + '">' + (n[b[0]] ? '' : '<em class="nw">NEWシール</em>') + '<i>' + b[2] + '</i>' + b[1] + '<br><small>' + (on ? '💮 きょう できた' : b[3][lv - 1]) + '</small></button>'; }).join('') + '</div></div><div class="dai"><b></b><div class="dl">' + mine.map(function (a) { return '<button class="st" data-s="' + a[0] + '"><img alt="" draggable="false" src="' + Seal.img(a[0], Seal.level(a[0], n)) + '"><small>' + a[1] + '</small></button>'; }).join('') + '</div></div>');
+    grid();
     app.querySelectorAll('[data-v]').forEach(function (b) { b.onclick = function () { Oto.pon(2); gan(m, +b.dataset.v); }; });
-    $('#gq').onclick = function () { Oto.pon(4); home('☀️あさか 🌙ゆうがたの ぼうけんを えらぼう！'); }; $('#gu').onclick = function () { Oto.pon(4); undouList('どの うんどうを する？ 1つ えらんでね。', function () { gan(); }); };
-    var arm = ''; app.querySelectorAll('[data-b]').forEach(function (b) { b.onclick = function () { var id = b.dataset.b, x = Gan.BEN.filter(function (e) { return e[0] === id; })[0]; if (t.b.indexOf(id) >= 0) { $('.msg').textContent = x[1] + 'は きょう もう できたよ！'; return Oto.pon(1); }
+    $('#gq').onclick = function () { Oto.pon(4); home('☀️あさか 🌙ゆうがたの ぼうけんを えらぼう！'); }; $('#zk').onclick = function () { Oto.pon(4); zukan(); };
+    $('#gu').onclick = function () { Oto.pon(4); undouList('どの うんどうを する？ 1つ えらんでね。', function () { gan(); }); };
+    app.querySelectorAll('.st').forEach(function (b) {   // たてに うごかすと もちあがる。タップでも えらべる
+      var id = b.dataset.s, x0 = 0, y0 = 0, gh = null, to = null, dn = false;
+      function aim(x, y) { var r = 0, best = 62; app.querySelectorAll('.wk[data-k]').forEach(function (w) { var q = w.getBoundingClientRect(), d = Math.hypot(q.left + q.width / 2 - x, q.top + q.height / 2 - y); if (w.classList.contains('has')) d = d < 18 ? d : 999; if (d < best) { best = d; r = w; } }); if (to !== r) { if (to) to.classList.remove('aim'); if (r) r.classList.add('aim'); to = r; } }
+      function end(e, ok) { if (!dn) return; dn = false; if (!gh) return; gh.remove(); gh = null; b.classList.remove('up'); var w = to; to = null; if (w) w.classList.remove('aim'); if (ok && w) put(w.dataset.k, id); else if (ok) { Oto.pon(1); say1(nokori() ? '○の ところで ゆびを はなすと、はれるよ。' : 'いまは はれる ○が ないよ。うんどうか べんきょうを すると ふえるよ！'); } }
+      b.onpointerdown = function (e) { dn = true; x0 = e.clientX; y0 = e.clientY; };
+      b.onpointermove = function (e) {
+        if (!dn) return; var dx = e.clientX - x0, dy = e.clientY - y0;
+        if (!gh) { if (Math.abs(dy) < 9 || Math.abs(dy) < Math.abs(dx)) return; try { b.setPointerCapture(e.pointerId); } catch (q) {} gh = b.querySelector('img').cloneNode(); gh.className = 'gh'; document.body.appendChild(gh); b.classList.add('up'); Oto.pon(5); }
+        gh.style.left = e.clientX + 'px'; gh.style.top = e.clientY - 34 + 'px'; aim(e.clientX, e.clientY - 34);
+      };
+      b.onpointerup = function (e) { b.dataset.m = gh ? 1 : ''; end(e, true); }; b.onpointercancel = function (e) { end(e, false); };
+      b.onclick = function () { if (b.dataset.m) { b.dataset.m = ''; return; } sel = sel === id ? '' : id; arm = ''; Oto.pon(4); pick(); if (sel) say1('「' + Seal.BY[id][1] + '」を えらんだよ。はりたい ○を おしてね！'); };
+    });
+    app.querySelectorAll('[data-b]').forEach(function (b) { b.onclick = function () { var id = b.dataset.b, x = Gan.BEN.filter(function (e) { return e[0] === id; })[0]; if (t.b.indexOf(id) >= 0) { say1(x[1] + 'は きょう もう できたよ！'); return Oto.pon(1); }
       if (arm !== id) { arm = id; app.querySelectorAll('[data-b]').forEach(function (e) { e.classList.toggle('wait', e === b); }); b.querySelector('small').textContent = 'ほんとうに できたら もう1回 おしてね'; return Oto.pon(3); }
-      var n = Gan.BEN.filter(function (e) { return t.b.indexOf(e[0]) >= 0; }).length; if (n < 3) coin(5); Oto.hanko(); mark('b', id); gan('よく がんばったね！ ' + x[1] + ' できた！'); }; });
+      var k = Gan.BEN.filter(function (e) { return t.b.indexOf(e[0]) >= 0; }).length; if (k < 3) coin(5); Oto.hanko(); mark('b', id); gan('よく がんばったね！ ' + x[1] + ' できた！' + (nokori() ? ' シールを はろう！' : '')); }; });
+  }
+  function zukan() {
+    Stage.off(true); head('シールずかん'); var n = cnt(), k = 0, h = Seal.ALL.map(function (a) {
+      var id = a[0], on = Seal.has(id, n, S.gan.got), v = n[id] || 0, l = Seal.level(id, n); if (on) k++;
+      return '<div class="zk' + (on ? ' on l' + l : '') + '"><img alt="" src="' + Seal.img(id, on ? l : -1) + '"><b>' + (on ? a[1] : '？？？') + '</b><small>' + (!on ? a[2] === 'm' ? 'ステージ「' + Gan.ST[a[3]][0] + '」を クリア' : '「' + a[1] + '」を 1回 やると もらえる' : a[2] === 's' || a[2] === 'm' ? '' : l === 2 ? '🌈 さいこうの にじ色！' : v + '回　あと ' + ((l ? 7 : 3) - v) + '回で ' + (l ? '🌈にじ色' : '✨キラキラ')) + '</small></div>'; }).join('');
+    show('<div class="msg low">シール ' + k + '／' + Seal.ALL.length + 'しゅるい。おなじことを 3回で キラキラ、7回で にじ色に そだつよ！</div><div class="scr"><div class="zks">' + h + '</div></div><div class="row"><button class="big" id="bk">カレンダーに もどる</button></div>'); $('#bk').onclick = function () { Oto.pon(4); gan(); };
   }
 
   /* ---------- おてつだい ---------- */
@@ -242,7 +350,7 @@
     var d = dd(n); pause(); Stage.off(false); Stage.clear(); Stage.foe(n === 3 ? { kind: 'dragon', name: '', hp: 0, size: 1, friend: true } : { kind: 'takara', name: '', hp: 0, size: 1.1, friend: true });
     if (!d.done) { d.done = today(); coin(30); if (n === 3) { S.own.dragon = 1; S.eq.pet = 'dragon'; } save(); }
     pets(); if (n === 3) Stage.st.pets = []; later2(); Oto.win(); Oto.bgm('chizu');
-    talk(n + 'つめの「ひかりの かぎ」を 手に入れた！ コイン 30まい！' + (n === 3 ? '\n' + FRIEND : dd('y' + n).done ? '\nきょうの ぼうけんは ここまで。よく がんばったね！' : '\nよく がんばったね！ 🌙ゆうがたの ぼうけんも まっているよ。'), 'ちずに もどる', home);
+    talk2(n + 'つめの「ひかりの かぎ」を 手に入れた！ コイン 30まい！' + (n === 3 ? '\n' + FRIEND : dd('y' + n).done ? '\nきょうの ぼうけんは ここまで。よく がんばったね！' : '\nよく がんばったね！ 🌙ゆうがたの ぼうけんも まっているよ。'), '🌟 シールを はりに いく！', function () { gan(); }, 'ちずに もどる', home);
   }
 
   /* ---------- おみせ・そうび ---------- */
@@ -264,7 +372,7 @@
     var names = {}; TETSUDAI.concat(UNDOU).forEach(function (t) { names[t.id] = t.name; });
     var lgs = Object.keys(S.log).filter(function (d) { return Object.keys(S.log[d]).length; }).sort().reverse().slice(0, 14).map(function (d) { return '<tr><td>' + d + '</td><td>' + Object.keys(S.log[d]).map(function (i) { return names[i] + (S.log[d][i] === 'wait' ? '（ハンコ待ち）' : ''); }).join('、') + '</td></tr>'; }).join('');
     show('<div class="card oya"><h2>きろく（この端末の中だけに残ります）</h2><table><tr><th>冒険</th><th>進み</th><th>使った時間</th></tr>' + [1, 2, 3].map(function (n) { return tr(n, n + '日目 ☀️あさ', 3) + tr('y' + n, n + '日目 🌙ゆうがた', 2); }).join('') + '</table><p>つまずいた九九：' + mi(S.miss, function (k) { return k.replace('x', '×'); }) + '（次の日に自動でもう一度出ます）<br>書き順で迷った漢字：' + mi(S.kmiss) + '<br>つまずいた英語：' + mi(S.emiss) + '</p>' + (lgs ? '<h2>お手伝い・運動（直近14日）</h2><table>' + lgs + '</table>' : '')
-      + '<h2>がんばりカレンダー</h2><p>紙で進んだ日数：<button id="gm">−</button> <b id="gb">' + S.gan.base + '</b> 日 <button id="gp">＋</button><br>・紙の40日版の続きです。日付ではなく「やった日」で進むので、休んだ日があっても空白になりません。<br>・「勉」は九九・漢字・なぞ・英語の区切り1つ、または読書などの自己申告1つで付きます。「運」は運動1つで付きます。<br>・片方だけの日は△です。別の日に2つめをやると、自動で○になります。<br>・記録は端末ごとに別です。続けるときは同じ端末で遊んでください。</p><h2>見守りのポイント</h2><p>・朝と夕方は、どちらからでも、好きな時間に遊べます。次の日が開く条件は「朝」のクリアだけなので、夕方は休んでも大丈夫です。<br>・お手伝いは、本人が「やったよ！」を押したあと、おうちの方がボタンを約2秒長押しするとコインが入ります。<br>・運動は自己申告です。自転車と公園は必ず一緒に、自転車はヘルメットをかぶってください。<br>・ガチャは16個入りで、同じものは出ず、はずれもありません。お金はかかりません。<br>・時間制限はなく、間違えても何も減りません。区切りごとに保存されます。<br>・漢字は書き順だけを見ています。字の形は、その日の3字を紙に1回書いて見てあげてください。<br>・音が出ないときは、上の🎵（音楽）と🔊（効果音・英語の声）、端末の消音モードと音量を見てください。英語の声は端末の読み上げ機能を使います。</p><h2>設定</h2><button id="op">つぎの日を 今すぐ開く</button><button id="rs">きろくを 全部消す</button><p id="note"></p><p style="font-size:14px">絵・音楽・効果音はこのゲームのために作ったものです。<br>書き順データ：KanjiVG（© Ulrich Apel）を加工して使用。ライセンス CC BY-SA 3.0<br>https://kanjivg.tagaini.net　https://creativecommons.org/licenses/by-sa/3.0/</p></div>');
+      + '<h2>がんばりカレンダー</h2><p>紙で進んだ日数：<button id="gm">−</button> <b id="gb">' + S.gan.base + '</b> 日 <button id="gp">＋</button><br>・紙の40日版の続きです。日付ではなく「やった日」で進むので、休んだ日があっても空白になりません。<br>・「勉」は九九・漢字・なぞ・英語の区切り1つ、または読書などの自己申告1つで付きます。「運」は運動1つで付きます。運動の回数・セット数は紙のカレンダーのレベルと同じで、ステージを全部クリアするとレベルが上がります。1日の中なら何回かに分けても続きからできます。<br>・○1つにつきシールを1枚貼れます。紙で進んだ日の分もまとめて貼れます。シールは運動や勉強をするたびに種類が増え、同じことを3回・7回すると見た目が変わります。1日分を貼り終えるとステージの隠れた絵が1枚めくれます。貼ったシールは減りません。<br>・片方だけの日は△です。別の日に2つめをやると、自動で○になります。<br>・記録は端末ごとに別です。続けるときは同じ端末で遊んでください。</p><h2>見守りのポイント</h2><p>・朝と夕方は、どちらからでも、好きな時間に遊べます。次の日が開く条件は「朝」のクリアだけなので、夕方は休んでも大丈夫です。<br>・お手伝いは、本人が「やったよ！」を押したあと、おうちの方がボタンを約2秒長押しするとコインが入ります。<br>・運動は自己申告です。自転車と公園は必ず一緒に、自転車はヘルメットをかぶってください。<br>・ガチャは16個入りで、同じものは出ず、はずれもありません。お金はかかりません。<br>・時間制限はなく、間違えても何も減りません。区切りごとに保存されます。<br>・漢字は書き順だけを見ています。字の形は、その日の3字を紙に1回書いて見てあげてください。<br>・音が出ないときは、上の🎵（音楽）と🔊（効果音・英語の声）、端末の消音モードと音量を見てください。英語の声は端末の読み上げ機能を使います。声が出ないときも「もじを 見る」を押せば、文字とカタカナで答えられます。<br>・指を横にすべらせて前のページへ戻るのを防いでいます。地図に戻るときは上の🏠を使ってください。</p><h2>設定</h2><button id="op">つぎの日を 今すぐ開く</button><button id="rs">きろくを 全部消す</button><p id="note"></p><p style="font-size:14px">絵・音楽・効果音はこのゲームのために作ったものです。<br>書き順データ：KanjiVG（© Ulrich Apel）を加工して使用。ライセンス CC BY-SA 3.0<br>https://kanjivg.tagaini.net　https://creativecommons.org/licenses/by-sa/3.0/</p></div>');
     function gb(k) { return function () { S.gan.base = Math.max(0, Math.min(39, S.gan.base + k)); save(); $('#gb').textContent = S.gan.base; }; } $('#gm').onclick = gb(-1); $('#gp').onclick = gb(1);
     $('#op').onclick = function () { if (!dd(1).done) { $('#note').textContent = '先に1日目の「あさ」をクリアしてください。'; return; } S.open = dd(2).done ? 3 : Math.max(2, S.open); save(); $('#note').textContent = S.open + '日目を開きました。'; };
     var arm = false; $('#rs').onclick = function () { if (!arm) { arm = true; this.textContent = '本当に消す（元に戻せません）'; return; } localStorage.removeItem(KEY); location.reload(); };
