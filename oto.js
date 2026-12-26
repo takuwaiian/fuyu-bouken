@@ -55,18 +55,20 @@
     if (!ac) return; if (!set.bgm || !want || document.hidden) return stop(0.25); if (now && now.name === want) return; var w = want;
     render(w, function () { if (want !== w || !set.bgm || document.hidden || (now && now.name === w)) return; stop(0.7); var s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime; s.buffer = bufs[w]; s.loop = true; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 1.4); s.connect(g); g.connect(duckG); s.start(); now = { name: w, s: s, g: g }; });
   }
+  function res() { try { var p = ac.resume(); if (p && p.catch) p.catch(function () {}); return p; } catch (e) {} }
   function boot() {
     if (!AC) return; if (!ac) { try { ac = new AC(); } catch (e) { return; }
       var cp = ac.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 4; cp.connect(ac.destination); sfx = ac.createGain(); sfx.gain.value = 0.9; sfx.connect(cp); var h = hall(ac, 1.3, 0.5); send = h.i; h.o.connect(cp); bgm = ac.createGain(); bgm.gain.value = LV; duckG = ac.createGain(); duckG.connect(bgm); bgm.connect(cp); }
-    if (ac.state !== 'running') ac.resume(); sync();
+    if (ac.state !== 'running') res(); sync();
   }
   ['pointerdown', 'pointerup', 'touchend', 'click'].forEach(function (e) { document.addEventListener(e, function () { if (!ac || ac.state !== 'running') boot(); }, true); });
-  document.addEventListener('visibilitychange', function () { if (!ac) return; if (document.hidden) stop(0.1); else { ac.resume(); sync(); } });
+  document.addEventListener('visibilitychange', function () { if (!ac) return; if (document.hidden) stop(0.1); else { res(); sync(); } });
 
   /* ---------- 効果音 ---------- */
   function n(i, m, at, v, w) { var t = ac.currentTime + 0.01 + at; I[i](ac, sfx, t, m, 1, v); I[i](ac, send, t, m, 1, v * (w === undefined ? 0.5 : w)); }
-  function on(fn) { return function (a) { if (!set.snd || !ac || ac.state !== 'running') return; try { fn(a); } catch (e) {} }; }
+  function on(fn) { return function (a) { if (!set.snd || !ac) return; function go() { try { fn(a); } catch (e) {} } if (ac.state === 'running') return go(); var at = Date.now(), p = res(); if (p && p.then) p.then(function () { if (ac.state === 'running' && Date.now() - at < 700) go(); }, function () {}); }; }
   var PENTA = [72, 74, 76, 79, 81, 84, 86, 88, 91, 93, 96];
+  Koe.use(function () { return set.snd || set.bgm; });
   window.Oto = {
     pon: on(function (i) { n('mokkin', PENTA[(i || 0) % 11], 0, 0.3, 0.4); }),
     hit: on(function () { var t = ac.currentTime + 0.01; hiss(ac, sfx, t, 0.09, 0.14, 0.22, 'bandpass', 700, 3800, 0.9); osc(ac, sfx, 'sine', 170, t + 0.24, 0.003, 0.24, 0.5, 52); hiss(ac, sfx, t + 0.24, 0.002, 0.11, 0.26, 'lowpass', 2600, 380); [88, 91, 96].forEach(function (m, i) { n('orgel', m, 0.3 + i * 0.06, 0.1, 0.9); }); }),
@@ -81,7 +83,7 @@
     paka: on(function () { osc(ac, sfx, 'triangle', 340, ac.currentTime + 0.01, 0.002, 0.08, 0.3, 700); [72, 76, 79, 84, 88, 91, 96].forEach(function (m, i) { n('orgel', m, 0.05 + i * 0.055, 0.12, 0.9); }); }),
     // 画面から つかう
     bgm: function (name) { want = name; if (ac) sync(); },
-    set: function (snd, b) { set.snd = snd; set.bgm = b; if (ac) sync(); },
+    set: function (snd, b) { set.snd = snd; set.bgm = b; if (ac) { Koe.wake(); sync(); } },
     duck: function (b) { if (!ac) return; duckG.gain.cancelScheduledValues(ac.currentTime); duckG.gain.setTargetAtTime(b ? 0.25 : 1, ac.currentTime, 0.12); },
     _: { SONG: SONG, render: function (name, cb) { boot(); render(name, function () { cb(bufs[name]); }); }, state: function () { return { ac: ac && ac.state, now: now && now.name, want: want }; } }
   };

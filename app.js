@@ -1,7 +1,7 @@
 /* ふゆの だいぼうけん（すすみかた・画面）。きろくは この端末の中だけ */
 (function () {
   'use strict';
-  var VER = '0.3', KEY = 'fuyu_bouken_v1', M = window.Mondai, app = document.getElementById('app'), $ = function (q) { return app.querySelector(q); };
+  var VER = '0.4', KEY = 'fuyu_bouken_v1', M = window.Mondai, app = document.getElementById('app'), $ = function (q) { return app.querySelector(q); };
   var S = { coin: 0, day: {}, miss: {}, kmiss: {}, emiss: {}, own: {}, eq: {}, log: {}, tk: 0, seal: {}, moji: false, up: {}, open: 1, snd: true, bgm: true };
   try { var o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o) for (var k in o) S[k] = o[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
@@ -41,7 +41,7 @@
   ['touchstart', 'touchmove'].forEach(function (k) { document.addEventListener(k, deny, { passive: false, capture: true }); });
   var held = false; function hold() { if (held) return; try { history.pushState({ fuyu: 1 }, ''); held = true; } catch (e) {} }
   addEventListener('popstate', function () { held = false; if (!atHome) { hold(); toast('ちずに もどるときは、上の いえの ボタンを おしてね'); } });
-  document.addEventListener('click', function () { hold(); unlock(); }, true);
+  document.addEventListener('click', function () { hold(); }, true);
   function toast(t) { var e = document.createElement('div'); e.className = 'toast'; e.textContent = t; var o = document.querySelectorAll('.toast').length; e.style.top = 70 + o * 64 + 'px'; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 3600); }
   /* がんばりカレンダーの ○を ぬる。勉・運が そろったら コイン10、ステージクリアで ガチャけん */
   function gday() { return S.gan.days[today()] || { b: [], u: [] }; }
@@ -68,13 +68,13 @@
     for (n = 1; n <= 3; n++) h += '<div class="day ' + (isOpen(n) ? '' : 'lock') + '"><p><span>' + n + '日目</span>' + (dd(n).done ? ' 🗝️' : '') + (dd('y' + n).done ? ' 🎫' : '') + '</p><b>' + DAYS[n].name + '</b><div>' + b(n) + b(n, 1) + '</div></div>';
     var msg = typeof m === 'string' ? m : now ? (dd(now).step ? 'おかえり！ つづきから はじめよう。' : now + '日目の ぼうけんに 出かけよう！') : nowY ? 'あさの ぼうけん クリア！ 🌙ゆうがたの ぼうけんで ガチャけんを もらおう。' : keys === 3 ? 'ひかりの かぎが 3つ そろった！ きみは ほんものの ゆうしゃだ！' : 'きょうの ぼうけんは おしまい。よく がんばったね！ つぎの ばしょは、あした ひらくよ。';
     var w = waits().length;
-    show('<div class="msg low">' + msg + '</div>' + ganBar() + '<div class="days">' + h + '</div><div class="row menu"><button class="big sub" id="tetu">🧹 おてつだい・うんどう' + (w ? '<em>' + w + '</em>' : '') + '</button><button class="big sub" id="gacha">🎁 ガチャ' + (S.tk ? '<em>けん ' + S.tk + '</em>' : '') + '</button><button class="big sub" id="shop">🎒 おみせ・そうび</button></div><div class="foot"><button id="oya">おうちの人へ</button>　書き順データ：KanjiVG（CC BY-SA 3.0）　ver ' + VER + '</div>');
+    show('<div class="msg low">' + msg + '</div>' + ganBar() + '<div class="days">' + h + '</div><div class="row menu"><button class="big sub" id="tetu">🧹 おてつだい・うんどう' + (w ? '<em>' + w + '</em>' : '') + '</button><button class="big sub" id="gacha">🎁 ガチャ' + (S.tk ? '<em>けん ' + S.tk + '</em>' : '') + '</button><button class="big sub" id="shop">🎒 おみせ・そうび</button></div><div class="foot"><button id="oya">おうちの人へ</button><button id="oto">🔊 おとが 出ないとき</button>　書き順データ：KanjiVG（CC BY-SA 3.0）　ver ' + VER + '</div>');
     atHome = true;
     app.querySelectorAll('.day button').forEach(function (b) { b.onclick = function () { var n = +b.dataset.n, y = b.dataset.y;
       if (!isOpen(n)) { $('.msg').textContent = dd(n - 1).done ? 'ここは あした ひらくよ。おたのしみに！' : n - 1 + '日目の「☀️あさ」を クリアすると、つぎの日に ひらくよ。'; return Oto.oshii(); }
       if (dd(y ? 'y' + n : n).done) { $('.msg').textContent = y ? 'ここは もう クリアしたよ。うんどうは まいにち できるよ！' : DAYS[n].name + 'の かぎは もう 手に入れたよ！'; return Oto.pon(2); }
       Oto.pon(4); if (y) start2(n); else start(n); }; });
-    $('#gan').onclick = function () { Oto.pon(4); gan(); }; $('#shop').onclick = shop; $('#oya').onclick = oya; $('#tetu').onclick = function () { Oto.pon(4); tetudai(); }; $('#gacha').onclick = function () { Oto.pon(4); gacha(); };
+    $('#gan').onclick = function () { Oto.pon(4); gan(); }; $('#shop').onclick = shop; $('#oya').onclick = $('#oto').onclick = oya; $('#tetu').onclick = function () { Oto.pon(4); tetudai(); }; $('#gacha').onclick = function () { Oto.pon(4); gacha(); };
   }
   function start(n) { head(n + '日目 ☀️ ' + DAYS[n].name); Stage.off(false); Stage.clear(); Stage.bg(n); pets(); run(n); var s = dd(n).step; Oto.bgm(s ? 'shizuka' : 'tatakai'); if (s === 0) talk(DAYS[n].intro, 'すすむ！', function () { battle(n); }); else if (s === 1) kanjiIntro(n); else if (s === 2) doorIntro(n); else clear(n); }
   function stepDone(n, s) { dd(n).step = s; clock(n); save(); if (n > 0) mark('b', ['', 'kuku', 'kanji', 'nazo'][s] + n); else if (s === 1) mark('b', 'eigo' + n); }
@@ -109,24 +109,11 @@
   }
 
   /* ---------- 🌙 ゆうがた：えいごバトル → うんどう ---------- */
-  var SY = window.speechSynthesis, duckT = 0, sayT = 0, watchT = 0, utt = null, freed = false;
-  function voice() { try { var v = SY.getVoices(); if (!v.length) return null; return v.filter(function (x) { return /^en[-_]US/i.test(x.lang) && /Samantha|Ava|Allison/i.test(x.name); })[0] || v.filter(function (x) { return /^en[-_]US/i.test(x.lang); })[0] || v.filter(function (x) { return /^en/i.test(x.lang); })[0] || false; } catch (e) { return false; } }
-  if (SY) try { SY.getVoices(); } catch (e) {}
-  function canSay() { return S.snd && !!SY && !!window.SpeechSynthesisUtterance && voice() !== false; }
-  function hush() { clearTimeout(duckT); clearTimeout(sayT); clearTimeout(watchT); Oto.duck(false); try { if (SY && (SY.speaking || SY.pending)) SY.cancel(); } catch (e) {} }
-  // iPhone・iPad は さいしょの タップの中で 1ど 声を つかわないと、あとで 鳴らない
-  function unlock() { if (freed || !SY || !window.SpeechSynthesisUtterance) return; freed = true; try { utt = new SpeechSynthesisUtterance(' '); utt.volume = 0; utt.lang = 'en-US'; SY.speak(utt); } catch (e) {} }
-  // けした すぐ あとの 声は iPhone で きえるので 少し まつ。はじまらなければ 声を かえて もう1ど、それでも だめなら ng()
-  function say(w, ng, again) {
-    if (!canSay()) { if (ng) ng(); return; } var busy = SY.speaking || SY.pending; hush();
-    function go() { try {
-      var u = utt = new SpeechSynthesisUtterance(w), v = again ? null : voice(), began = false; u.lang = 'en-US'; if (v) u.voice = v; u.rate = 0.8; u.volume = 1; Oto.duck(true);
-      u.onstart = function () { began = true; }; u.onend = u.onerror = function () { if (utt === u) Oto.duck(false); }; duckT = setTimeout(function () { Oto.duck(false); }, 3500);
-      SY.speak(u); if (SY.paused) SY.resume();
-      watchT = setTimeout(function () { if (began) return; if (!again) say(w, ng, true); else { hush(); if (ng) ng(); } }, 1500);
-    } catch (e) { Oto.duck(false); if (ng) ng(); } }
-    if (busy) sayT = setTimeout(go, 130); else go();
-  }
+  // 声の鳴らし方と iPhoneの 対策は koe.js
+  var DK = { rate: 0.8, on: function () { Oto.duck(true); }, off: function () { Oto.duck(false); } };
+  function canSay() { return S.snd && Koe.can(); }
+  function hush() { Koe.hush(); Oto.duck(false); }
+  function say(w, ng) { if (!canSay()) { if (ng) ng(); return; } Koe.say(w, { rate: DK.rate, on: DK.on, off: DK.off, ng: ng }); }
   function epic(v) { if (typeof v === 'number') { var h = ''; for (var i = 0; i < v; i++) h += '<i></i>'; return '<span class="kz">' + h + '</span>'; } return v[0] === '#' ? '<span class="iro" style="background:' + v + '"></span>' : v; }
   function eq2q(q) {
     var w = q.w, t = q.t, kana = w && '「' + w[0] + '」' + w[1];
@@ -371,9 +358,10 @@
     function tr(k, nm, all) { var d = dd(k); return '<tr><td>' + nm + '</td><td>' + (d.done ? 'クリア（' + d.done + '）' : d.step + '／' + all) + '</td><td>' + (d.sec ? '約' + Math.max(1, Math.round(d.sec / 60)) + '分' : '−') + '</td></tr>'; }
     var names = {}; TETSUDAI.concat(UNDOU).forEach(function (t) { names[t.id] = t.name; });
     var lgs = Object.keys(S.log).filter(function (d) { return Object.keys(S.log[d]).length; }).sort().reverse().slice(0, 14).map(function (d) { return '<tr><td>' + d + '</td><td>' + Object.keys(S.log[d]).map(function (i) { return names[i] + (S.log[d][i] === 'wait' ? '（ハンコ待ち）' : ''); }).join('、') + '</td></tr>'; }).join('');
-    show('<div class="card oya"><h2>きろく（この端末の中だけに残ります）</h2><table><tr><th>冒険</th><th>進み</th><th>使った時間</th></tr>' + [1, 2, 3].map(function (n) { return tr(n, n + '日目 ☀️あさ', 3) + tr('y' + n, n + '日目 🌙ゆうがた', 2); }).join('') + '</table><p>つまずいた九九：' + mi(S.miss, function (k) { return k.replace('x', '×'); }) + '（次の日に自動でもう一度出ます）<br>書き順で迷った漢字：' + mi(S.kmiss) + '<br>つまずいた英語：' + mi(S.emiss) + '</p>' + (lgs ? '<h2>お手伝い・運動（直近14日）</h2><table>' + lgs + '</table>' : '')
-      + '<h2>がんばりカレンダー</h2><p>紙で進んだ日数：<button id="gm">−</button> <b id="gb">' + S.gan.base + '</b> 日 <button id="gp">＋</button><br>・紙の40日版の続きです。日付ではなく「やった日」で進むので、休んだ日があっても空白になりません。<br>・「勉」は九九・漢字・なぞ・英語の区切り1つ、または読書などの自己申告1つで付きます。「運」は運動1つで付きます。運動の回数・セット数は紙のカレンダーのレベルと同じで、ステージを全部クリアするとレベルが上がります。1日の中なら何回かに分けても続きからできます。<br>・○1つにつきシールを1枚貼れます。紙で進んだ日の分もまとめて貼れます。シールは運動や勉強をするたびに種類が増え、同じことを3回・7回すると見た目が変わります。1日分を貼り終えるとステージの隠れた絵が1枚めくれます。貼ったシールは減りません。<br>・片方だけの日は△です。別の日に2つめをやると、自動で○になります。<br>・記録は端末ごとに別です。続けるときは同じ端末で遊んでください。</p><h2>見守りのポイント</h2><p>・朝と夕方は、どちらからでも、好きな時間に遊べます。次の日が開く条件は「朝」のクリアだけなので、夕方は休んでも大丈夫です。<br>・お手伝いは、本人が「やったよ！」を押したあと、おうちの方がボタンを約2秒長押しするとコインが入ります。<br>・運動は自己申告です。自転車と公園は必ず一緒に、自転車はヘルメットをかぶってください。<br>・ガチャは16個入りで、同じものは出ず、はずれもありません。お金はかかりません。<br>・時間制限はなく、間違えても何も減りません。区切りごとに保存されます。<br>・漢字は書き順だけを見ています。字の形は、その日の3字を紙に1回書いて見てあげてください。<br>・音が出ないときは、上の🎵（音楽）と🔊（効果音・英語の声）、端末の消音モードと音量を見てください。英語の声は端末の読み上げ機能を使います。声が出ないときも「もじを 見る」を押せば、文字とカタカナで答えられます。<br>・指を横にすべらせて前のページへ戻るのを防いでいます。地図に戻るときは上の🏠を使ってください。</p><h2>設定</h2><button id="op">つぎの日を 今すぐ開く</button><button id="rs">きろくを 全部消す</button><p id="note"></p><p style="font-size:14px">絵・音楽・効果音はこのゲームのために作ったものです。<br>書き順データ：KanjiVG（© Ulrich Apel）を加工して使用。ライセンス CC BY-SA 3.0<br>https://kanjivg.tagaini.net　https://creativecommons.org/licenses/by-sa/3.0/</p></div>');
+    show('<div class="card oya"><h2>音をためす</h2><div id="kt"></div><h2>きろく（この端末の中だけに残ります）</h2><table><tr><th>冒険</th><th>進み</th><th>使った時間</th></tr>' + [1, 2, 3].map(function (n) { return tr(n, n + '日目 ☀️あさ', 3) + tr('y' + n, n + '日目 🌙ゆうがた', 2); }).join('') + '</table><p>つまずいた九九：' + mi(S.miss, function (k) { return k.replace('x', '×'); }) + '（次の日に自動でもう一度出ます）<br>書き順で迷った漢字：' + mi(S.kmiss) + '<br>つまずいた英語：' + mi(S.emiss) + '</p>' + (lgs ? '<h2>お手伝い・運動（直近14日）</h2><table>' + lgs + '</table>' : '')
+      + '<h2>がんばりカレンダー</h2><p>紙で進んだ日数：<button id="gm">−</button> <b id="gb">' + S.gan.base + '</b> 日 <button id="gp">＋</button><br>・紙の40日版の続きです。日付ではなく「やった日」で進むので、休んだ日があっても空白になりません。<br>・「勉」は九九・漢字・なぞ・英語の区切り1つ、または読書などの自己申告1つで付きます。「運」は運動1つで付きます。運動の回数・セット数は紙のカレンダーのレベルと同じで、ステージを全部クリアするとレベルが上がります。1日の中なら何回かに分けても続きからできます。<br>・○1つにつきシールを1枚貼れます。紙で進んだ日の分もまとめて貼れます。シールは運動や勉強をするたびに種類が増え、同じことを3回・7回すると見た目が変わります。1日分を貼り終えるとステージの隠れた絵が1枚めくれます。貼ったシールは減りません。<br>・片方だけの日は△です。別の日に2つめをやると、自動で○になります。<br>・記録は端末ごとに別です。続けるときは同じ端末で遊んでください。</p><h2>見守りのポイント</h2><p>・朝と夕方は、どちらからでも、好きな時間に遊べます。次の日が開く条件は「朝」のクリアだけなので、夕方は休んでも大丈夫です。<br>・お手伝いは、本人が「やったよ！」を押したあと、おうちの方がボタンを約2秒長押しするとコインが入ります。<br>・運動は自己申告です。自転車と公園は必ず一緒に、自転車はヘルメットをかぶってください。<br>・ガチャは16個入りで、同じものは出ず、はずれもありません。お金はかかりません。<br>・時間制限はなく、間違えても何も減りません。区切りごとに保存されます。<br>・漢字は書き順だけを見ています。字の形は、その日の3字を紙に1回書いて見てあげてください。<br>・音が出ないときは、上の🎵（音楽）と🔊（効果音・英語の声）、端末の音量を見てください。この画面のいちばん上の「音をためす」で確かめられます。英語の声は端末の読み上げ機能を使います。声が出ないときも「もじを 見る」を押せば、文字とカタカナで答えられます。<br>・指を横にすべらせて前のページへ戻るのを防いでいます。地図に戻るときは上の🏠を使ってください。</p><h2>設定</h2><button id="op">つぎの日を 今すぐ開く</button><button id="rs">きろくを 全部消す</button><p id="note"></p><p style="font-size:14px">絵・音楽・効果音はこのゲームのために作ったものです。<br>書き順データ：KanjiVG（© Ulrich Apel）を加工して使用。ライセンス CC BY-SA 3.0<br>https://kanjivg.tagaini.net　https://creativecommons.org/licenses/by-sa/3.0/</p></div>');
     function gb(k) { return function () { S.gan.base = Math.max(0, Math.min(39, S.gan.base + k)); save(); $('#gb').textContent = S.gan.base; }; } $('#gm').onclick = gb(-1); $('#gp').onclick = gb(1);
+    Koe.test($('#kt'), { btn: '', tone: function () { if (!S.snd) bs.onclick(); Oto.win(); }, on: DK.on, off: DK.off, ac: function () { return Oto._.state().ac || 'なし'; } });
     $('#op').onclick = function () { if (!dd(1).done) { $('#note').textContent = '先に1日目の「あさ」をクリアしてください。'; return; } S.open = dd(2).done ? 3 : Math.max(2, S.open); save(); $('#note').textContent = S.open + '日目を開きました。'; };
     var arm = false; $('#rs').onclick = function () { if (!arm) { arm = true; this.textContent = '本当に消す（元に戻せません）'; return; } localStorage.removeItem(KEY); location.reload(); };
   }
