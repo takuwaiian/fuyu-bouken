@@ -68,7 +68,7 @@
   function n(i, m, at, v, w) { var t = ac.currentTime + 0.01 + at; I[i](ac, sfx, t, m, 1, v); I[i](ac, send, t, m, 1, v * (w === undefined ? 0.5 : w)); }
   function on(fn) { return function (a) { if (!set.snd || !ac) return; function go() { try { fn(a); } catch (e) {} } if (ac.state === 'running') return go(); var at = Date.now(), p = res(); if (p && p.then) p.then(function () { if (ac.state === 'running' && Date.now() - at < 700) go(); }, function () {}); }; }
   var PENTA = [72, 74, 76, 79, 81, 84, 86, 88, 91, 93, 96];
-  Koe.use(function () { return set.snd || set.bgm; });
+  Koe.use(function () { return set.snd || set.bgm; }, function () { if (!ac || ac.state !== 'running') boot(); return ac; });
   window.Oto = {
     pon: on(function (i) { n('mokkin', PENTA[(i || 0) % 11], 0, 0.3, 0.4); }),
     hit: on(function () { var t = ac.currentTime + 0.01; hiss(ac, sfx, t, 0.09, 0.14, 0.22, 'bandpass', 700, 3800, 0.9); osc(ac, sfx, 'sine', 170, t + 0.24, 0.003, 0.24, 0.5, 52); hiss(ac, sfx, t + 0.24, 0.002, 0.11, 0.26, 'lowpass', 2600, 380); [88, 91, 96].forEach(function (m, i) { n('orgel', m, 0.3 + i * 0.06, 0.1, 0.9); }); }),

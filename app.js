@@ -1,7 +1,7 @@
 /* ふゆの だいぼうけん（すすみかた・画面）。きろくは この端末の中だけ */
 (function () {
   'use strict';
-  var VER = '0.4', KEY = 'fuyu_bouken_v1', M = window.Mondai, app = document.getElementById('app'), $ = function (q) { return app.querySelector(q); };
+  var VER = '0.5', KEY = 'fuyu_bouken_v1', M = window.Mondai, app = document.getElementById('app'), $ = function (q) { return app.querySelector(q); };
   var S = { coin: 0, day: {}, miss: {}, kmiss: {}, emiss: {}, own: {}, eq: {}, log: {}, tk: 0, seal: {}, moji: false, up: {}, open: 1, snd: true, bgm: true };
   try { var o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o) for (var k in o) S[k] = o[k]; } catch (e) {}
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
